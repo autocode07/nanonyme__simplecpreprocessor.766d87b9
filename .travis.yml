@@ -1,0 +1,20 @@
+sudo: false
+dist: trusty
+language: python
+install: ./tools/install_deps
+python:
+  - '2.7'
+  - '3.6'
+script: ./tools/build
+cache:
+  directories:
+    - wheelhouse
+git:
+  depth: 3
+deploy:
+  skip_cleanup: true
+  provider: script
+  script: ./tools/deploy
+  on:
+    tags: true
+
