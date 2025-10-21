@@ -166,7 +166,7 @@ class Preprocessor(object):
         if self.ignore and ignore:
             ignore = False
             self.ignore = False
-        elif not self.ignore and not ignore:
+        elif not ignore and not self.ignore:
             ignore = True
             self.ignore = True
         self.constraints.append((ELSE, constraint, ignore, line_num))
