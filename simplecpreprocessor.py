@@ -129,11 +129,8 @@ class Preprocessor(object):
             self.headers.add_include_paths(include_paths)
 
     def verify_no_ml_define(self):
-        if self.ml_define:
-            define, line_num = self.ml_define
-            s = ("Error, expected multiline define %s on "
-                 "line %s to be continued")
-            raise ParseError(s % (define, line_num))
+        """TODO: Implement this function"""
+        pass
 
     def process_define(self, line, line_num):
         if self.ignore:
