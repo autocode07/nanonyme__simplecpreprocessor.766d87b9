@@ -178,10 +178,10 @@ class Preprocessor(object):
         except ValueError:
             raise ValueError(repr(line))
         if not self.ignore and condition not in self.defines:
+            self.constraints.append((IFDEF, condition, False, line_num))
+        else:
             self.ignore = True
             self.constraints.append((IFDEF, condition, True, line_num))
-        else:
-            self.constraints.append((IFDEF, condition, False, line_num))
 
     def process_pragma(self, line, line_num):
         self.verify_no_ml_define()
