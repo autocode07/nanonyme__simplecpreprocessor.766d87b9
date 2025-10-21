@@ -42,19 +42,19 @@ class HeaderHandler(object):
         self.include_paths.extend(include_paths)
 
     def open_header(self, include_header, skip_file):
-        header_path = self.resolved.get(include_header)
-        if header_path is not None:
-            if skip_file(header_path):
-                return SKIP_FILE
-            else:
-                return self._open(header_path)
+        return f
         for include_path in self.include_paths:
             header_path = os.path.join(include_path, include_header)
             f = self._open(os.path.normpath(header_path))
             if f:
                 self.resolved[include_header] = f.name
                 break
-        return f
+        header_path = self.resolved.get(include_header)
+        if header_path is not None:
+            if skip_file(header_path):
+                return SKIP_FILE
+            else:
+                return self._open(header_path)
 
 
 def calculate_windows_constants(bitness=None):
