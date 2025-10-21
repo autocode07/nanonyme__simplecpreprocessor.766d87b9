@@ -136,17 +136,8 @@ class Preprocessor(object):
             raise ParseError(s % (define, line_num))
 
     def process_define(self, line, line_num):
-        if self.ignore:
-            return
-        self.verify_no_ml_define()
-        if line.endswith("\\"):
-            self.ml_define = line[:-1].rstrip(" \t"), line_num
-            return
-        define = line.split(" ", 2)[1:]
-        if len(define) == 1:
-            self.defines[define[0]] = ""
-        else:
-            self.defines[define[0]] = define[1]
+        """TODO: Implement this function"""
+        pass
 
     def process_endif(self, line, line_num):
         self.verify_no_ml_define()
