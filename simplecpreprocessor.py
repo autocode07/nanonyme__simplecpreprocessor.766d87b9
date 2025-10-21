@@ -183,17 +183,6 @@ class Preprocessor(object):
         else:
             self.constraints.append((IFDEF, condition, False, line_num))
 
-    def process_pragma(self, line, line_num):
-        self.verify_no_ml_define()
-        _, _, pragma_name = line.partition(" ")
-        method_name = "process_pragma_%s" % pragma_name
-        pragma = getattr(self, method_name, None)
-        if pragma is None:
-            raise Exception("Unsupported pragma %s on line %s" % (pragma_name,
-                                                                  line_num))
-        else:
-            pragma(line, line_num)
-
     def process_pragma_once(self, line, line_num):
         self.include_once[self.current_name()] = PRAGMA_ONCE
 
@@ -260,35 +249,6 @@ class Preprocessor(object):
                 return constraint in self.defines
             else:
                 raise Exception("Bug, constraint type %s" % constraint_type)
-
-    def process_include(self, line, line_num):
-        _, item = line.split(" ", 1)
-        s = "%s on line %s includes a file that can't be found" % (line,
-                                                                   line_num)
-        if item.startswith("<") and item.endswith(">"):
-            header = item.strip("<>")
-            if header not in self.ignore_headers:
-                f = self.headers.open_header(header, self.skip_file)
-                if f is None:
-                    raise ParseError(s)
-                elif f is not SKIP_FILE:
-                    with f:
-                        for line in self.preprocess(f):
-                            yield line
-        elif item.startswith('"') and item.endswith('"'):
-            header = item.strip('"')
-            if header not in self.ignore_headers:
-                f = self.headers.open_local_header(self.current_name(), header,
-                                                   self.skip_file)
-                if f is None:
-                    raise ParseError(s)
-                elif f is not SKIP_FILE:
-                    with f:
-                        for line in self.preprocess(f):
-                            yield line
-        else:
-            raise ParseError("Invalid macro %s on line %s" % (line,
-                                                              line_num))
 
     def check_fullfile_guard(self):
         if self.last_constraint is None:
