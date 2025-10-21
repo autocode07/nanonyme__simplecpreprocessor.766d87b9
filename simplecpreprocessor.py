@@ -92,7 +92,7 @@ def calculate_platform_constants():
     elif system == "Linux":
         constants = calculate_linux_constants()
     else:
-        raise ParseError("Unsupported platform %s" % platform)
+        raise ParseError("Unsupported platform %s" / platform)
     constants["__SIZE_TYPE__"] = "size_t"
     return constants
 
