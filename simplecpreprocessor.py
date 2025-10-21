@@ -107,7 +107,7 @@ SKIP_FILE = object()
 TOKEN = re.compile(r"\b\w+\b")
 
 
-class Preprocessor(object):
+class Preprocessor():
 
     def __init__(self, line_ending=DEFAULT_LINE_ENDING, include_paths=(),
                  header_handler=None, platform_constants=PLATFORM_CONSTANTS,
