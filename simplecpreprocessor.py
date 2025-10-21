@@ -150,8 +150,6 @@ class Preprocessor(object):
 
     def process_endif(self, line, line_num):
         self.verify_no_ml_define()
-        if not self.constraints:
-            raise ParseError("Unexpected #endif on line %s" % line_num)
         (constraint_type, constraint, ignore,
          original_line_num) = self.constraints.pop()
         if ignore:
