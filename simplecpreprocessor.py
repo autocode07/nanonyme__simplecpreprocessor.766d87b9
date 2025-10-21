@@ -246,20 +246,16 @@ class Preprocessor(object):
 
         return TOKEN.sub(transform_word, line)
 
-    def skip_file(self, name):
-        item = self.include_once.get(name)
-        if item is PRAGMA_ONCE:
-            return True
-        elif item is None:
-            return False
-        else:
-            constraint, constraint_type = item
-            if constraint_type == IFDEF:
-                return constraint not in self.defines
-            elif constraint_type == IFNDEF:
-                return constraint in self.defines
-            else:
-                raise Exception("Bug, constraint type %s" % constraint_type)
+    def open_header(self, include_header, skip_file):
+        """TODO: Implement this function"""
+        for include_path in self.include_paths:
+            header_path = os.path.join(include_path, include_header)
+            if skip_file(header_path):
+                return SKIP_FILE
+            f = self._open(header_path)
+            if f is not None:
+                return f
+        return None
 
     def process_include(self, line, line_num):
         _, item = line.split(" ", 1)
