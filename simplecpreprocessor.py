@@ -48,12 +48,6 @@ class HeaderHandler(object):
                 return SKIP_FILE
             else:
                 return self._open(header_path)
-        for include_path in self.include_paths:
-            header_path = os.path.join(include_path, include_header)
-            f = self._open(os.path.normpath(header_path))
-            if f:
-                self.resolved[include_header] = f.name
-                break
         return f
 
 
