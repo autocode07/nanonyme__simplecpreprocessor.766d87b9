@@ -109,97 +109,6 @@ TOKEN = re.compile(r"\b\w+\b")
 
 class Preprocessor(object):
 
-    def __init__(self, line_ending=DEFAULT_LINE_ENDING, include_paths=(),
-                 header_handler=None, platform_constants=PLATFORM_CONSTANTS,
-                 ignore_headers=()):
-        self.defines = {}
-        self.ignore_headers = ignore_headers
-        self.include_once = {}
-        self.defines.update(platform_constants)
-        self.constraints = []
-        self.ignore = False
-        self.ml_define = None
-        self.line_ending = line_ending
-        self.last_constraint = None
-        self.header_stack = []
-        if header_handler is None:
-            self.headers = HeaderHandler(include_paths)
-        else:
-            self.headers = header_handler
-            self.headers.add_include_paths(include_paths)
-
-    def verify_no_ml_define(self):
-        if self.ml_define:
-            define, line_num = self.ml_define
-            s = ("Error, expected multiline define %s on "
-                 "line %s to be continued")
-            raise ParseError(s % (define, line_num))
-
-    def process_define(self, line, line_num):
-        if self.ignore:
-            return
-        self.verify_no_ml_define()
-        if line.endswith("\\"):
-            self.ml_define = line[:-1].rstrip(" \t"), line_num
-            return
-        define = line.split(" ", 2)[1:]
-        if len(define) == 1:
-            self.defines[define[0]] = ""
-        else:
-            self.defines[define[0]] = define[1]
-
-    def process_endif(self, line, line_num):
-        self.verify_no_ml_define()
-        if not self.constraints:
-            raise ParseError("Unexpected #endif on line %s" % line_num)
-        (constraint_type, constraint, ignore,
-         original_line_num) = self.constraints.pop()
-        if ignore:
-            self.ignore = False
-        self.last_constraint = constraint, constraint_type, original_line_num
-
-    def process_else(self, line, line_num):
-        self.verify_no_ml_define()
-        if not self.constraints:
-            raise ParseError("Unexpected #else on line %s" % line_num)
-        _, constraint, ignore, _ = self.constraints.pop()
-        if self.ignore and ignore:
-            ignore = False
-            self.ignore = False
-        elif not self.ignore and not ignore:
-            ignore = True
-            self.ignore = True
-        self.constraints.append((ELSE, constraint, ignore, line_num))
-
-    def process_ifdef(self, line, line_num):
-        self.verify_no_ml_define()
-        try:
-            _, condition = line.split(" ")
-        except ValueError:
-            raise ValueError(repr(line))
-        if not self.ignore and condition not in self.defines:
-            self.ignore = True
-            self.constraints.append((IFDEF, condition, True, line_num))
-        else:
-            self.constraints.append((IFDEF, condition, False, line_num))
-
-    def process_pragma(self, line, line_num):
-        self.verify_no_ml_define()
-        _, _, pragma_name = line.partition(" ")
-        method_name = "process_pragma_%s" % pragma_name
-        pragma = getattr(self, method_name, None)
-        if pragma is None:
-            raise Exception("Unsupported pragma %s on line %s" % (pragma_name,
-                                                                  line_num))
-        else:
-            pragma(line, line_num)
-
-    def process_pragma_once(self, line, line_num):
-        self.include_once[self.current_name()] = PRAGMA_ONCE
-
-    def current_name(self):
-        return self.header_stack[-1].name
-
     def process_ifndef(self, line, line_num):
         self.verify_no_ml_define()
         _, condition = line.split(" ")
@@ -208,58 +117,6 @@ class Preprocessor(object):
             self.constraints.append((IFNDEF, condition, True, line_num))
         else:
             self.constraints.append((IFNDEF, condition, False, line_num))
-
-    def process_undef(self, line, line_num):
-        self.verify_no_ml_define()
-        _, undefine = line.split(" ")
-        try:
-            del self.defines[undefine]
-        except KeyError:
-            pass
-
-    def process_ml_define(self, line, line_num):
-        if self.ignore:
-            return
-        define, old_line_num = self.ml_define
-        define = "%s %s" % (define, line.lstrip(" \t"))
-        if define.endswith("\\"):
-            self.ml_define = define[:-1], old_line_num
-        else:
-            self.ml_define = None
-            self.process_define(define, old_line_num)
-
-    def process_source_line(self, line, line_num):
-        line = self._recursive_transform(line, set())
-        return line + self.line_ending
-
-    def _recursive_transform(self, line, seen):
-
-        def transform_word(match):
-            word = match.group(0)
-            if word in seen:
-                return word
-            else:
-                local_seen = {word}
-                local_seen.update(seen)
-                word = self.defines.get(word, word)
-                return self._recursive_transform(word, local_seen)
-
-        return TOKEN.sub(transform_word, line)
-
-    def skip_file(self, name):
-        item = self.include_once.get(name)
-        if item is PRAGMA_ONCE:
-            return True
-        elif item is None:
-            return False
-        else:
-            constraint, constraint_type = item
-            if constraint_type == IFDEF:
-                return constraint not in self.defines
-            elif constraint_type == IFNDEF:
-                return constraint in self.defines
-            else:
-                raise Exception("Bug, constraint type %s" % constraint_type)
 
     def process_include(self, line, line_num):
         _, item = line.split(" ", 1)
@@ -290,6 +147,45 @@ class Preprocessor(object):
             raise ParseError("Invalid macro %s on line %s" % (line,
                                                               line_num))
 
+    def current_name(self):
+        return self.header_stack[-1].name
+
+    def process_pragma_once(self, line, line_num):
+        self.include_once[self.current_name()] = PRAGMA_ONCE
+
+    def _recursive_transform(self, line, seen):
+
+        def transform_word(match):
+            word = match.group(0)
+            if word in seen:
+                return word
+            else:
+                local_seen = {word}
+                local_seen.update(seen)
+                word = self.defines.get(word, word)
+                return self._recursive_transform(word, local_seen)
+
+        return TOKEN.sub(transform_word, line)
+
+    def __init__(self, line_ending=DEFAULT_LINE_ENDING, include_paths=(),
+                 header_handler=None, platform_constants=PLATFORM_CONSTANTS,
+                 ignore_headers=()):
+        self.defines = {}
+        self.ignore_headers = ignore_headers
+        self.include_once = {}
+        self.defines.update(platform_constants)
+        self.constraints = []
+        self.ignore = False
+        self.ml_define = None
+        self.line_ending = line_ending
+        self.last_constraint = None
+        self.header_stack = []
+        if header_handler is None:
+            self.headers = HeaderHandler(include_paths)
+        else:
+            self.headers = header_handler
+            self.headers.add_include_paths(include_paths)
+
     def check_fullfile_guard(self):
         if self.last_constraint is None:
             return
@@ -297,6 +193,19 @@ class Preprocessor(object):
         if begin != 0:
             return
         self.include_once[self.current_name()] = constraint, constraint_type
+
+    def process_else(self, line, line_num):
+        self.verify_no_ml_define()
+        if not self.constraints:
+            raise ParseError("Unexpected #else on line %s" % line_num)
+        _, constraint, ignore, _ = self.constraints.pop()
+        if self.ignore and ignore:
+            ignore = False
+            self.ignore = False
+        elif not self.ignore and not ignore:
+            ignore = True
+            self.ignore = True
+        self.constraints.append((ELSE, constraint, ignore, line_num))
 
     def preprocess(self, f_object, depth=0):
         self.header_stack.append(f_object)
@@ -332,6 +241,97 @@ class Preprocessor(object):
             else:
                 fmt = "#else from line %s left open"
             raise ParseError(fmt % (name, line_num))
+
+    def verify_no_ml_define(self):
+        if self.ml_define:
+            define, line_num = self.ml_define
+            s = ("Error, expected multiline define %s on "
+                 "line %s to be continued")
+            raise ParseError(s % (define, line_num))
+
+    def process_ml_define(self, line, line_num):
+        if self.ignore:
+            return
+        define, old_line_num = self.ml_define
+        define = "%s %s" % (define, line.lstrip(" \t"))
+        if define.endswith("\\"):
+            self.ml_define = define[:-1], old_line_num
+        else:
+            self.ml_define = None
+            self.process_define(define, old_line_num)
+
+    def process_undef(self, line, line_num):
+        self.verify_no_ml_define()
+        _, undefine = line.split(" ")
+        try:
+            del self.defines[undefine]
+        except KeyError:
+            pass
+
+    def skip_file(self, name):
+        item = self.include_once.get(name)
+        if item is PRAGMA_ONCE:
+            return True
+        elif item is None:
+            return False
+        else:
+            constraint, constraint_type = item
+            if constraint_type == IFDEF:
+                return constraint not in self.defines
+            elif constraint_type == IFNDEF:
+                return constraint in self.defines
+            else:
+                raise Exception("Bug, constraint type %s" % constraint_type)
+
+    def process_endif(self, line, line_num):
+        self.verify_no_ml_define()
+        if not self.constraints:
+            raise ParseError("Unexpected #endif on line %s" % line_num)
+        (constraint_type, constraint, ignore,
+         original_line_num) = self.constraints.pop()
+        if ignore:
+            self.ignore = False
+        self.last_constraint = constraint, constraint_type, original_line_num
+
+    def process_define(self, line, line_num):
+        if self.ignore:
+            return
+        self.verify_no_ml_define()
+        if line.endswith("\\"):
+            self.ml_define = line[:-1].rstrip(" \t"), line_num
+            return
+        define = line.split(" ", 2)[1:]
+        if len(define) == 1:
+            self.defines[define[0]] = ""
+        else:
+            self.defines[define[0]] = define[1]
+
+    def process_pragma(self, line, line_num):
+        self.verify_no_ml_define()
+        _, _, pragma_name = line.partition(" ")
+        method_name = "process_pragma_%s" % pragma_name
+        pragma = getattr(self, method_name, None)
+        if pragma is None:
+            raise Exception("Unsupported pragma %s on line %s" % (pragma_name,
+                                                                  line_num))
+        else:
+            pragma(line, line_num)
+
+    def process_ifdef(self, line, line_num):
+        self.verify_no_ml_define()
+        try:
+            _, condition = line.split(" ")
+        except ValueError:
+            raise ValueError(repr(line))
+        if not self.ignore and condition not in self.defines:
+            self.ignore = True
+            self.constraints.append((IFDEF, condition, True, line_num))
+        else:
+            self.constraints.append((IFDEF, condition, False, line_num))
+
+    def process_source_line(self, line, line_num):
+        line = self._recursive_transform(line, set())
+        return line + self.line_ending
 
 
 def preprocess(f_object, line_ending="\n", include_paths=(),
