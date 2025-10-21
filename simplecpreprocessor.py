@@ -173,10 +173,6 @@ class Preprocessor(object):
 
     def process_ifdef(self, line, line_num):
         self.verify_no_ml_define()
-        try:
-            _, condition = line.split(" ")
-        except ValueError:
-            raise ValueError(repr(line))
         if not self.ignore and condition not in self.defines:
             self.ignore = True
             self.constraints.append((IFDEF, condition, True, line_num))
