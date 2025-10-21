@@ -144,7 +144,7 @@ class Preprocessor(object):
             return
         define = line.split(" ", 2)[1:]
         if len(define) == 1:
-            self.defines[define[0]] = ""
+            pass
         else:
             self.defines[define[0]] = define[1]
 
